@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, LogIn, User, Lock, KeyRound } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Eye, EyeOff, User, Lock, KeyRound, Mail } from "lucide-react";
 
 export default function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [user, setUser] = useState({
     Username: "",
@@ -16,6 +17,42 @@ export default function Login() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [emailForGoogle, setEmailForGoogle] = useState("");
+
+  // Handle Google callback parameters when page loads
+  useEffect(() => {
+    const token = searchParams.get("token");
+    const error = searchParams.get("error");
+
+    if (token) {
+      // Successfully logged in with Google
+      localStorage.setItem("token", token);
+      setSuccess("Google login successful! Redirecting...");
+      
+      // Fetch user data with the token
+      axios
+        .get("http://localhost:4000/auth/me", {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        .then((res) => {
+          localStorage.setItem("user", JSON.stringify(res.data));
+          setTimeout(() => {
+            navigate("/dashboard", { replace: true });
+          }, 1000);
+        })
+        .catch(() => {
+          setTimeout(() => {
+            navigate("/dashboard", { replace: true });
+          }, 1000);
+        });
+    }
+
+    if (error === "google_not_allowed") {
+      setError("This account was registered with a password. Please login normally.");
+      // Remove error from URL without refreshing
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [searchParams, navigate]);
 
   const handleChange = (e) => {
     setUser({ ...user, [e.target.name]: e.target.value });
@@ -48,25 +85,47 @@ export default function Login() {
       });
   };
 
+  // ================= GOOGLE LOGIN WITH EMAIL CHECK =================
+  const handleGoogle = async () => {
+    if (!emailForGoogle) {
+      setError("Please enter your email to continue with Google");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
 
-  const handleGoogle = () => {
     setGoogleLoading(true);
-    window.location.href = "http://localhost:4000/auth/google";
+    setError("");
+
+    try {
+      const response = await axios.post("http://localhost:4000/auth/check-google-availability", {
+        email: emailForGoogle
+      });
+
+      if (response.data.canUseGoogle) {
+        window.location.href = "http://localhost:4000/auth/google";
+      }
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setError(err.response?.data?.message || "This email was registered with a password. Please login normally.");
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+      setGoogleLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-yellow-400 via-orange-500 to-amber-600 px-4">
-
       {/* SUCCESS */}
       {success && (
-        <div className="fixed top-5 bg-green-500 text-white px-5 py-2 rounded-xl z-50 shadow-lg">
+        <div className="fixed top-5 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-5 py-2 rounded-xl z-50 shadow-lg">
           {success}
         </div>
       )}
 
       {/* ERROR */}
       {error && (
-        <div className="fixed top-5 bg-red-500 text-white px-5 py-2 rounded-xl z-50 shadow-lg">
+        <div className="fixed top-5 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-5 py-2 rounded-xl z-50 shadow-lg">
           {error}
         </div>
       )}
@@ -75,7 +134,6 @@ export default function Login() {
         onSubmit={handleSubmit}
         className="bg-white/20 backdrop-blur-xl border border-white/30 p-8 rounded-3xl w-full max-w-md shadow-2xl"
       >
-        {/* ADDED: Lucide Icon on top */}
         <div className="flex justify-center mb-4">
           <div className="bg-white/30 backdrop-blur-sm p-3 rounded-full shadow-md">
             <KeyRound className="w-10 h-10 text-white drop-shadow-sm" />
@@ -111,7 +169,6 @@ export default function Login() {
             className="w-full pl-10 pr-10 p-3 rounded-xl bg-white/90 focus:ring-2 focus:ring-yellow-300 outline-none transition"
             required
           />
-
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
@@ -136,7 +193,19 @@ export default function Login() {
           </Link>
         </div>
 
-        {/* GOOGLE */}
+        {/* EMAIL INPUT FOR GOOGLE LOGIN */}
+        <div className="relative mb-4">
+          <Mail className="absolute left-3 top-3 text-gray-600" size={20} />
+          <input
+            type="email"
+            value={emailForGoogle}
+            onChange={(e) => setEmailForGoogle(e.target.value)}
+            placeholder="Enter your email for Google login"
+            className="w-full pl-10 p-3 rounded-xl bg-white/90 focus:ring-2 focus:ring-yellow-300 outline-none transition"
+          />
+        </div>
+
+        {/* GOOGLE BUTTON */}
         <button
           type="button"
           onClick={handleGoogle}
@@ -167,7 +236,7 @@ export default function Login() {
               d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"
             />
           </svg>
-          Continue with Google
+          {googleLoading ? "Checking..." : "Continue with Google"}
         </button>
 
         <p className="text-center text-white mt-4">

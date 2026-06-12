@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
-import { User, Mail, AtSign, Lock, UserPlus, UserRoundPlus } from "lucide-react";
+import { User, Mail, AtSign, Lock, UserRoundPlus } from "lucide-react";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -15,7 +15,6 @@ export default function Register() {
 
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -46,43 +45,60 @@ export default function Register() {
         navigate("/");
       }, 2000);
     } catch (err) {
-      setError("Registration failed");
+      setError(err.response?.data?.message || "Registration failed");
       setTimeout(() => setError(""), 3000);
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ Google login redirect
-  const handleGoogleSignUp = () => {
-    setGoogleLoading(true);
+  const handleGoogleSignUp = async () => {
+    const email = users.Email;
+    
+    if (!email) {
+      setError("Please enter your email address first");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
 
-    setTimeout(() => {
-      window.location.href = "http://localhost:4000/auth/google";
-    }, 1000);
+    setGoogleLoading(true);
+    setError("");
+
+    try {
+      const response = await axios.post("http://localhost:4000/auth/check-google-availability", {
+        email: email
+      });
+
+      if (response.data.canUseGoogle) {
+        window.location.href = "http://localhost:4000/auth/google";
+      }
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setError("This email is already registered with a password. Please login normally instead.");
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+      setGoogleLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex justify-center items-center bg-gradient-to-br from-yellow-400 via-orange-500 to-amber-600 px-4">
-
-      {/* SUCCESS */}
       {success && (
         <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-xl shadow-lg z-50">
           {success}
         </div>
       )}
 
-      {/* ERROR */}
       {error && (
         <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-red-500 text-white px-6 py-3 rounded-xl shadow-lg z-50">
           {error}
         </div>
       )}
 
-      {/* GOOGLE LOADING */}
       {googleLoading && (
         <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-amber-600 text-white px-6 py-3 rounded-xl shadow-lg z-50">
-          Redirecting to Google...
+          Checking email...
         </div>
       )}
 
@@ -90,7 +106,6 @@ export default function Register() {
         onSubmit={handleSubmit}
         className="bg-white/20 backdrop-blur-xl border border-white/30 shadow-2xl rounded-3xl p-8 w-full max-w-md"
       >
-        {/* ADDED: Lucide Icon on top - matching Login style */}
         <div className="flex justify-center mb-4">
           <div className="bg-white/30 backdrop-blur-sm p-3 rounded-full shadow-md">
             <UserRoundPlus className="w-10 h-10 text-white drop-shadow-sm" />
@@ -101,7 +116,6 @@ export default function Register() {
           Register
         </h2>
 
-        {/* FULLNAME */}
         <div className="mb-4 relative">
           <User className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
@@ -115,7 +129,6 @@ export default function Register() {
           />
         </div>
 
-        {/* EMAIL */}
         <div className="mb-4 relative">
           <Mail className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
@@ -129,7 +142,6 @@ export default function Register() {
           />
         </div>
 
-        {/* USERNAME */}
         <div className="mb-4 relative">
           <AtSign className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
@@ -143,7 +155,6 @@ export default function Register() {
           />
         </div>
 
-        {/* PASSWORD */}
         <div className="mb-4 relative">
           <Lock className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
@@ -157,7 +168,6 @@ export default function Register() {
           />
         </div>
 
-        {/* CONFIRM PASSWORD */}
         <div className="mb-5 relative">
           <Lock className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
@@ -170,7 +180,6 @@ export default function Register() {
           />
         </div>
 
-        {/* REGISTER BUTTON */}
         <button
           type="submit"
           disabled={loading}
@@ -183,7 +192,6 @@ export default function Register() {
           {loading ? "Creating account..." : "Register"}
         </button>
 
-        {/* LOGIN LINK */}
         <p className="text-center text-white mt-4">
           Already have account?{" "}
           <Link to="/" className="font-bold text-yellow-200 hover:text-yellow-100 transition">
@@ -191,7 +199,6 @@ export default function Register() {
           </Link>
         </p>
 
-        {/* GOOGLE LOGIN */}
         <div className="mt-5">
           <button
             type="button"
@@ -223,7 +230,7 @@ export default function Register() {
                 d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"
               />
             </svg>
-            Continue with Google
+            {googleLoading ? "Checking email..." : "Continue with Google"}
           </button>
         </div>
       </form>
