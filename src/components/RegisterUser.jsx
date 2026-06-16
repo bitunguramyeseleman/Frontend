@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
-import { User, Mail, AtSign, Lock, UserRoundPlus } from "lucide-react";
+import { User, Mail, AtSign, Lock, UserRoundPlus, Eye, EyeOff, Check, X } from "lucide-react";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -18,13 +18,69 @@ export default function Register() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  
+  // Password strength states
+  const [passwordStrength, setPasswordStrength] = useState({
+    score: 0,
+    requirements: {
+      minLength: false,
+      hasUppercase: false,
+      hasLowercase: false,
+      hasNumber: false,
+      hasSpecialChar: false,
+    }
+  });
 
   const handleChange = (e) => {
-    setUsers({ ...users, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setUsers({ ...users, [name]: value });
+    
+    if (name === "Password") {
+      validatePassword(value);
+    }
+  };
+
+  const validatePassword = (password) => {
+    const requirements = {
+      minLength: password.length >= 8,
+      hasUppercase: /[A-Z]/.test(password),
+      hasLowercase: /[a-z]/.test(password),
+      hasNumber: /[0-9]/.test(password),
+      hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    };
+
+    const metCount = Object.values(requirements).filter(Boolean).length;
+    
+    // Calculate strength score (0-4)
+    let score = 0;
+    if (metCount >= 5) score = 4; // Strong
+    else if (metCount >= 4) score = 3; // Good
+    else if (metCount >= 3) score = 2; // Fair
+    else if (metCount >= 2) score = 1; // Weak
+    else score = 0; // Very Weak
+
+    setPasswordStrength({
+      score,
+      requirements,
+      metCount
+    });
+  };
+
+  const isPasswordValid = () => {
+    return passwordStrength.score >= 3; // Require at least "Good" strength
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Validate password strength
+    if (!isPasswordValid()) {
+      setError("Please create a stronger password (at least 8 characters with uppercase, lowercase, number, and special character)");
+      setTimeout(() => setError(""), 4000);
+      return;
+    }
 
     if (users.Password !== confirmPassword) {
       setError("Passwords do not match!");
@@ -82,6 +138,16 @@ export default function Register() {
     }
   };
 
+  const getStrengthLabel = () => {
+    const labels = ["Very Weak", "Weak", "Fair", "Good", "Strong"];
+    return labels[passwordStrength.score];
+  };
+
+  const getStrengthColor = () => {
+    const colors = ["bg-red-500", "bg-orange-500", "bg-yellow-500", "bg-blue-500", "bg-green-500"];
+    return colors[passwordStrength.score];
+  };
+
   return (
     <div className="min-h-screen flex justify-center items-center bg-gradient-to-br from-yellow-400 via-orange-500 to-amber-600 px-4">
       {success && (
@@ -104,7 +170,7 @@ export default function Register() {
 
       <form
         onSubmit={handleSubmit}
-        className="bg-white/20 backdrop-blur-xl border border-white/30 shadow-2xl rounded-3xl p-8 w-full max-w-md"
+        className="bg-white/20 backdrop-blur-xl border border-white/30 shadow-2xl rounded-3xl p-8 w-full max-w-md max-h-[90vh] overflow-y-auto"
       >
         <div className="flex justify-center mb-4">
           <div className="bg-white/30 backdrop-blur-sm p-3 rounded-full shadow-md">
@@ -155,36 +221,101 @@ export default function Register() {
           />
         </div>
 
-        <div className="mb-4 relative">
+        <div className="mb-2 relative">
           <Lock className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
-            type="password"
+            type={showPassword ? "text" : "password"}
             name="Password"
             value={users.Password}
             onChange={handleChange}
             placeholder="Password"
-            className="w-full pl-10 p-3 rounded-xl bg-white/90 focus:ring-2 focus:ring-yellow-300 outline-none transition"
+            className="w-full pl-10 pr-10 p-3 rounded-xl bg-white/90 focus:ring-2 focus:ring-yellow-300 outline-none transition"
             required
           />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-3 top-3 text-gray-600 hover:text-gray-800"
+          >
+            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
         </div>
+
+        {/* Password Strength Indicator */}
+        {users.Password && (
+          <div className="mb-3 space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-white font-medium">Password Strength:</span>
+              <span className={`text-sm font-bold text-white`}>
+                {getStrengthLabel()}
+              </span>
+            </div>
+            
+            {/* Strength Bar */}
+            <div className="w-full h-2 bg-white/30 rounded-full overflow-hidden">
+              <div 
+                className={`h-full ${getStrengthColor()} transition-all duration-500`}
+                style={{ width: `${(passwordStrength.score / 4) * 100}%` }}
+              />
+            </div>
+
+            {/* Requirements List */}
+            <div className="grid grid-cols-2 gap-1 text-xs">
+              {Object.entries(passwordStrength.requirements).map(([key, met]) => {
+                const labels = {
+                  minLength: "8+ characters",
+                  hasUppercase: "Uppercase letter",
+                  hasLowercase: "Lowercase letter",
+                  hasNumber: "Number",
+                  hasSpecialChar: "Special character"
+                };
+                
+                return (
+                  <div key={key} className="flex items-center gap-1 text-white">
+                    {met ? <Check size={12} className="text-green-300" /> : <X size={12} className="text-red-300" />}
+                    <span className="text-white/80">{labels[key]}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="mb-5 relative">
           <Lock className="absolute left-3 top-3 text-gray-600" size={20} />
           <input
-            type="password"
+            type={showConfirmPassword ? "text" : "password"}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Confirm Password"
-            className="w-full pl-10 p-3 rounded-xl bg-white/90 focus:ring-2 focus:ring-yellow-300 outline-none transition"
+            className="w-full pl-10 pr-10 p-3 rounded-xl bg-white/90 focus:ring-2 focus:ring-yellow-300 outline-none transition"
             required
           />
+          <button
+            type="button"
+            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+            className="absolute right-3 top-3 text-gray-600 hover:text-gray-800"
+          >
+            {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
+          
+          {/* Password Match Indicator */}
+          {confirmPassword && users.Password && (
+            <div className="absolute right-12 top-3">
+              {users.Password === confirmPassword ? (
+                <Check size={20} className="text-green-500" />
+              ) : (
+                <X size={20} className="text-red-500" />
+              )}
+            </div>
+          )}
         </div>
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !isPasswordValid()}
           className={`w-full p-3 rounded-xl font-bold text-white transition ${
-            loading
+            loading || !isPasswordValid()
               ? "bg-gray-400 cursor-not-allowed"
               : "bg-yellow-400 hover:bg-yellow-500"
           }`}
