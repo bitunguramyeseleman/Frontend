@@ -20,6 +20,7 @@ import Products from "./pages/Products";
 import Orders from "./pages/Orders";
 import Sell from "./pages/Sell";                // Is Sell in pages too? You didn't mention, but we'll assume.
 import CategoryPage from "./pages/CategoryPage";
+import ProductDetail from "./pages/ProductDetail";
 
 function App() {
   return (
@@ -41,6 +42,12 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/product/:id" element={
+             <ProtectedRoute>
+                 <ProductDetail/>
+             </ProtectedRoute>
+            }
+            />
         <Route
           path="/products"
           element={

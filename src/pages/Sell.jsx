@@ -18,13 +18,12 @@ import {
 export default function Sell() {
   const navigate = useNavigate();
 
-  // Form state
+  // Form state - updated field names to match backend
   const [formData, setFormData] = useState({
-    name: "",
+    product_name: "", // changed from 'name'
     category: "",
     price: "",
-    condition: "new",
-    description: "",
+    description: "", // removed condition as it's not in your table
   });
 
   const [imageFile, setImageFile] = useState(null);
@@ -43,6 +42,12 @@ export default function Sell() {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      // Validate file size (5MB max)
+      if (file.size > 5 * 1024 * 1024) {
+        setError("Image size should be less than 5MB");
+        setTimeout(() => setError(""), 3000);
+        return;
+      }
       setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -57,7 +62,7 @@ export default function Sell() {
     e.preventDefault();
 
     // Basic validation
-    if (!formData.name.trim()) {
+    if (!formData.product_name.trim()) {
       setError("Please enter a product name.");
       setTimeout(() => setError(""), 3000);
       return;
@@ -87,37 +92,57 @@ export default function Sell() {
     setError("");
     setSuccess("");
 
-    // Prepare FormData
+    // Prepare FormData - field names must match backend
     const data = new FormData();
-    data.append("name", formData.name);
+    data.append("product_name", formData.product_name); // changed from 'name'
     data.append("category", formData.category);
     data.append("price", formData.price);
-    data.append("condition", formData.condition);
     data.append("description", formData.description);
-    data.append("image", imageFile);
+    data.append("photo", imageFile); // changed from 'image' to 'photo'
 
     try {
       const token = localStorage.getItem("token");
-      await axios.post("http://localhost:4000/api/products", data, {
+      
+      // Check if token exists
+      if (!token) {
+        setError("Please login first");
+        setLoading(false);
+        return;
+      }
+
+      const response = await axios.post("http://localhost:4000/api/sell", data, {
         headers: {
           "Content-Type": "multipart/form-data",
           Authorization: `Bearer ${token}`,
         },
       });
 
+      console.log("Product added:", response.data);
+
       setSuccess("Device listed successfully! 🎉");
+      
       // Reset form
-      setFormData({ name: "", category: "", price: "", condition: "new", description: "" });
+      setFormData({ 
+        product_name: "", 
+        category: "", 
+        price: "", 
+        description: "" 
+      });
       setImageFile(null);
       setImagePreview(null);
+      
       // Reset file input
-      document.getElementById("imageInput").value = "";
+      const fileInput = document.getElementById("imageInput");
+      if (fileInput) fileInput.value = "";
 
+      // Navigate after delay
       setTimeout(() => {
         setSuccess("");
-        navigate("/dashboard"); // or navigate to "/products" or "/my-products"
-      }, 3000);
+        navigate("/dashboard");
+      }, 2000);
+      
     } catch (err) {
+      console.error("Error details:", err.response?.data);
       setError(err.response?.data?.message || "Failed to list device. Please try again.");
       setTimeout(() => setError(""), 4000);
     } finally {
@@ -129,7 +154,8 @@ export default function Sell() {
   const removeImage = () => {
     setImageFile(null);
     setImagePreview(null);
-    document.getElementById("imageInput").value = "";
+    const fileInput = document.getElementById("imageInput");
+    if (fileInput) fileInput.value = "";
   };
 
   return (
@@ -178,8 +204,8 @@ export default function Sell() {
               <FaTags className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                name="name"
-                value={formData.name}
+                name="product_name" // changed from 'name'
+                value={formData.product_name}
                 onChange={handleChange}
                 placeholder="e.g., iPhone 15 Pro Max"
                 className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition"
@@ -210,43 +236,24 @@ export default function Sell() {
             </select>
           </div>
 
-          {/* Price & Condition */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Price ($) <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <FaDollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="number"
-                  name="price"
-                  value={formData.price}
-                  onChange={handleChange}
-                  placeholder="0.00"
-                  min="0.01"
-                  step="0.01"
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition"
-                  required
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Condition <span className="text-red-500">*</span>
-              </label>
-              <select
-                name="condition"
-                value={formData.condition}
+          {/* Price */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Price ($) <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <FaDollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="number"
+                name="price"
+                value={formData.price}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition bg-white"
-              >
-                <option value="new">New</option>
-                <option value="like-new">Like New</option>
-                <option value="used">Used – Good</option>
-                <option value="fair">Used – Fair</option>
-                <option value="refurbished">Refurbished</option>
-              </select>
+                placeholder="0.00"
+                min="0.01"
+                step="0.01"
+                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none transition"
+                required
+              />
             </div>
           </div>
 
